@@ -216,6 +216,15 @@ export const expandIgnorePattern = (pattern: string): string[] => {
   return [normalized];
 };
 
+/**
+ * Escapes the parentheses of names such as `app/(marketing)` or `report (1).txt` in an ignore
+ * pattern. They are literal in git, `include` and minimatch, but fast-glob reads them as a group,
+ * so `app/(marketing)/**` ignored `app/marketing` and kept `app/(marketing)`. Extglobs
+ * (`@(...)`, `!(...)`, ...), alternations (`(a|b)`) and escaped parentheses stay as they are.
+ */
+const escapeLiteralParentheses = (pattern: string): string =>
+  pattern.replace(/(?<![\\@!?*+])\(([^()|]*)\)/g, '\\($1\\)');
+
 // Canonical posix form of a deferred ignore pattern: forward slashes and no
 // trailing slash. Detection (isIgnoreControlFilePattern) and the patterns handed to
 // post-filtering (filterDeferredIgnoredFiles) must share this so a pattern that is
@@ -546,7 +555,7 @@ const prepareIgnoreContext = async (
   }
 
   // Normalize ignore patterns to handle trailing slashes consistently
-  const normalizedIgnorePatterns = globbyIgnorePatterns.flatMap(expandIgnorePattern);
+  const normalizedIgnorePatterns = globbyIgnorePatterns.flatMap(expandIgnorePattern).map(escapeLiteralParentheses);
 
   // Check if .git is a worktree reference
   const gitPath = path.join(rootDir, '.git');
